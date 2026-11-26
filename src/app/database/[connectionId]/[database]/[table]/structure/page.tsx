@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
+import { safeDecode } from "@/lib/utils";
 import { Key, Hash } from "lucide-react";
 
 interface Column {
@@ -23,9 +24,12 @@ interface Index {
 
 export default function StructurePage({ params }: { params: { connectionId: string; database: string; table: string } }) {
   const router = useRouter();
+  const database = safeDecode(params.database);
+  const table = safeDecode(params.table);
   const [columns, setColumns] = useState<Column[]>([]);
   const [indexes, setIndexes] = useState<Index[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
@@ -38,15 +42,20 @@ export default function StructurePage({ params }: { params: { connectionId: stri
     if (res.ok) {
       const data = await res.json();
       setUser(data.user);
+    } else {
+      router.push("/login");
     }
   }
 
   async function loadStructure() {
-    const res = await fetch(`/api/database/structure?connectionId=${params.connectionId}&database=${params.database}&table=${params.table}`);
+    const query = new URLSearchParams({ connectionId: params.connectionId, database, table });
+    const res = await fetch(`/api/database/structure?${query}`);
     if (res.ok) {
       const data = await res.json();
       setColumns(data.columns);
       setIndexes(data.indexes);
+    } else {
+      setError((await res.json().catch(() => null))?.error || "Failed to load structure");
     }
     setLoading(false);
   }
@@ -58,14 +67,16 @@ export default function StructurePage({ params }: { params: { connectionId: stri
       <Header user={user} />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center gap-2 mb-2 text-sm text-slate-500">
-          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}`)} className="hover:text-primary-600">{params.database}</button>
+          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}`)} className="hover:text-primary-600">{database}</button>
           <span>/</span>
-          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}/${params.table}`)} className="hover:text-primary-600">{params.table}</button>
+          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}/${params.table}`)} className="hover:text-primary-600">{table}</button>
           <span>/</span>
           <span className="font-medium text-slate-900">Structure</span>
         </div>
 
         <h1 className="text-2xl font-bold text-slate-900 mb-6">Table Structure</h1>
+
+        {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md text-sm">{error}</div>}
 
         {loading ? (
           <div className="text-center py-12">Loading...</div>

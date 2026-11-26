@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose';
+import { randomUUID } from 'crypto';
 import { cookies } from 'next/headers';
 import { getAppDb } from '@/lib/db/app';
 import { RowDataPacket } from 'mysql2/promise';
@@ -21,11 +22,14 @@ export async function createSession(userId: number): Promise<string> {
   const token = await new SignJWT({ userId })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
+    // Unique ID: two logins in the same second must not produce the same token
+    .setJti(randomUUID())
     .setExpirationTime('7d')
     .sign(secret);
 
   // Store in database
   const db = await getAppDb();
+  await db.execute('DELETE FROM sessions WHERE expires_at < NOW()');
   await db.execute(
     'INSERT INTO sessions (user_id, token, expires_at) VALUES (?, ?, ?)',
     [userId, token, expiresAt]
@@ -88,6 +92,13 @@ export async function destroySession(): Promise<void> {
   }
 
   cookieStore.delete(SESSION_COOKIE);
+}
+
+// Signs the user out everywhere except the current browser
+export async function destroyOtherSessions(userId: number): Promise<void> {
+  const token = cookies().get(SESSION_COOKIE)?.value ?? '';
+  const db = await getAppDb();
+  await db.execute('DELETE FROM sessions WHERE user_id = ? AND token <> ?', [userId, token]);
 }
 
 export async function getCurrentUser() {

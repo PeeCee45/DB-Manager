@@ -26,7 +26,12 @@ async function initDb() {
   });
 
   const schemaPath = path.join(__dirname, 'schema.sql');
-  const schema = fs.readFileSync(schemaPath, 'utf8');
+  // Use APP_DB_NAME instead of the default name written in schema.sql
+  const name = process.env.APP_DB_NAME || 'db_manager';
+  const database = '`' + name.replace(/`/g, '``') + '`';
+  const schema = fs.readFileSync(schemaPath, 'utf8')
+    .replace('CREATE DATABASE IF NOT EXISTS db_manager', () => `CREATE DATABASE IF NOT EXISTS ${database}`)
+    .replace('USE db_manager;', () => `USE ${database};`);
 
   console.log('Initializing database...');
   await connection.query(schema);

@@ -46,6 +46,9 @@ export async function createExternalConnection(config: ConnectionConfig): Promis
     database: config.database,
     connectTimeout: 10000,
     enableKeepAlive: true,
+    // Return dates and large integers exactly as stored, so they can be sent back unchanged
+    dateStrings: true,
+    supportBigNumbers: true,
     ...(useSSL
       ? {
           ssl: {

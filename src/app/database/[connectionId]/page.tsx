@@ -14,6 +14,7 @@ export default function ConnectionPage({ params }: { params: { connectionId: str
   const router = useRouter();
   const [databases, setDatabases] = useState<DatabaseInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
@@ -26,6 +27,8 @@ export default function ConnectionPage({ params }: { params: { connectionId: str
     if (res.ok) {
       const data = await res.json();
       setUser(data.user);
+    } else {
+      router.push("/login");
     }
   }
 
@@ -34,6 +37,8 @@ export default function ConnectionPage({ params }: { params: { connectionId: str
     if (res.ok) {
       const data = await res.json();
       setDatabases(data.databases);
+    } else {
+      setError((await res.json().catch(() => null))?.error || "Failed to load databases");
     }
     setLoading(false);
   }
@@ -57,6 +62,8 @@ export default function ConnectionPage({ params }: { params: { connectionId: str
           </div>
         </div>
 
+        {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md text-sm">{error}</div>}
+
         {loading ? (
           <div className="text-center py-12">Loading databases...</div>
         ) : (
@@ -64,7 +71,7 @@ export default function ConnectionPage({ params }: { params: { connectionId: str
             {userDbs.map(db => (
               <button
                 key={db.name}
-                onClick={() => router.push(`/database/${params.connectionId}/${db.name}`)}
+                onClick={() => router.push(`/database/${params.connectionId}/${encodeURIComponent(db.name)}`)}
                 className="card p-5 text-left hover:shadow-md transition-shadow flex items-center justify-between"
               >
                 <div className="flex items-center gap-3">
@@ -78,7 +85,7 @@ export default function ConnectionPage({ params }: { params: { connectionId: str
             {systemDbs.map(db => (
               <button
                 key={db.name}
-                onClick={() => router.push(`/database/${params.connectionId}/${db.name}`)}
+                onClick={() => router.push(`/database/${params.connectionId}/${encodeURIComponent(db.name)}`)}
                 className="card p-5 text-left hover:shadow-md transition-shadow flex items-center justify-between opacity-70"
               >
                 <div className="flex items-center gap-3">

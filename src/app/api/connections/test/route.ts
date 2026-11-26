@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { testConnection } from "@/lib/db/external";
+import { testConnection, getConnectionConfig } from "@/lib/db/external";
+import { requireAuth } from "@/lib/auth/session";
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await requireAuth();
     const body = await request.json();
 
     const {
+      id,
       host,
       port,
       username,
@@ -35,11 +38,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let testPassword: string = password ?? "";
+
+    // When editing, a blank password means "keep the saved one". Only reuse it
+    // for the same server and user, so it is never sent somewhere new.
+    if (!testPassword && id) {
+      const saved = await getConnectionConfig(Number(id), user.id);
+      if (saved.host === String(host).trim() && saved.port === parsedPort && saved.username === String(username).trim()) {
+        testPassword = saved.password;
+      }
+    }
+
     const result = await testConnection({
       host: String(host).trim(),
       port: parsedPort,
       username: String(username).trim(),
-      password: password ?? "",
+      password: testPassword,
       database: database_name
         ? String(database_name).trim()
         : undefined,
@@ -47,6 +61,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if ((error as Error).message === "Unauthorized") {
+      return NextResponse.json({ success: false, message: "Please sign in again" }, { status: 401 });
+    }
     console.error("Test connection error:", error);
 
     return NextResponse.json(

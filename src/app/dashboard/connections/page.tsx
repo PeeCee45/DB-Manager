@@ -63,9 +63,9 @@ export default function ConnectionsPage() {
     const res = await fetch("/api/connections/test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData),
+      body: JSON.stringify({ ...formData, id: editingId }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({ success: false, message: "Test failed unexpectedly" }));
     setTestResult(data);
   }
 
@@ -84,12 +84,16 @@ export default function ConnectionsPage() {
       setEditingId(null);
       resetForm();
       loadConnections();
+    } else {
+      const data = await res.json().catch(() => null);
+      setTestResult({ success: false, message: data?.error || "Failed to save connection" });
     }
   }
 
   async function handleDelete(id: number) {
     if (!confirm("Delete this connection?")) return;
-    await fetch(`/api/connections?id=${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/connections?id=${id}`, { method: "DELETE" });
+    if (!res.ok) alert("Failed to delete connection");
     loadConnections();
   }
 

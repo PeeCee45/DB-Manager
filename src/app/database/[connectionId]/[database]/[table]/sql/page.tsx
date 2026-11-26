@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
-import { formatCellValue } from "@/lib/utils";
+import { formatCellValue, quoteIdentifier, safeDecode } from "@/lib/utils";
 import { Play, AlertTriangle, AlertCircle, Check } from "lucide-react";
 
 export default function SqlPage({ params }: { params: { connectionId: string; database: string; table: string } }) {
   const router = useRouter();
-  const [query, setQuery] = useState(`SELECT * FROM \`${params.table}\` LIMIT 50;`);
-  const [result, setResult] = useState<{ columns: string[]; rows: Record<string, unknown>[] } | null>(null);
+  const database = safeDecode(params.database);
+  const table = safeDecode(params.table);
+  const [query, setQuery] = useState(`SELECT * FROM ${quoteIdentifier(table)} LIMIT 50;`);
+  const [result, setResult] = useState<{ columns: string[]; rows: unknown[][] } | null>(null);
   const [commandResult, setCommandResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
@@ -25,6 +27,8 @@ export default function SqlPage({ params }: { params: { connectionId: string; da
     if (res.ok) {
       const data = await res.json();
       setUser(data.user);
+    } else {
+      router.push("/login");
     }
   }
 
@@ -35,30 +39,34 @@ export default function SqlPage({ params }: { params: { connectionId: string; da
     setResult(null);
     setCommandResult(null);
 
-    const res = await fetch("/api/database/sql", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        connectionId: parseInt(params.connectionId),
-        database: params.database,
-        query,
-        confirmed,
-      }),
-    });
+    try {
+      const res = await fetch("/api/database/sql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          connectionId: parseInt(params.connectionId),
+          database,
+          query,
+          confirmed,
+        }),
+      });
 
-    const data = await res.json();
+      const data = await res.json();
 
-    if (!res.ok) {
-      setError(data.error || "Query failed");
-    } else if (data.warning) {
-      setWarning(data.message);
-    } else if (data.type === "select") {
-      setResult({ columns: data.columns, rows: data.rows });
-    } else {
-      setCommandResult(data.message || `Affected rows: ${data.affectedRows}`);
+      if (!res.ok) {
+        setError(data.error || "Query failed");
+      } else if (data.warning) {
+        setWarning(data.message);
+      } else if (data.type === "select") {
+        setResult({ columns: data.columns, rows: data.rows });
+      } else {
+        setCommandResult(data.message || `Affected rows: ${data.affectedRows}`);
+      }
+    } catch {
+      setError("Query failed. The response could not be read.");
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   if (!user) return null;
@@ -68,9 +76,9 @@ export default function SqlPage({ params }: { params: { connectionId: string; da
       <Header user={user} />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center gap-2 mb-2 text-sm text-slate-500">
-          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}`)} className="hover:text-primary-600">{params.database}</button>
+          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}`)} className="hover:text-primary-600">{database}</button>
           <span>/</span>
-          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}/${params.table}`)} className="hover:text-primary-600">{params.table}</button>
+          <button onClick={() => router.push(`/database/${params.connectionId}/${params.database}/${params.table}`)} className="hover:text-primary-600">{table}</button>
           <span>/</span>
           <span className="font-medium text-slate-900">SQL</span>
         </div>
@@ -80,7 +88,7 @@ export default function SqlPage({ params }: { params: { connectionId: string; da
         <div className="card p-4 mb-4">
           <textarea
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={e => { setQuery(e.target.value); setWarning(null); }}
             className="w-full h-40 p-3 font-mono text-sm bg-slate-900 text-slate-50 rounded-md focus:outline-none resize-y"
             spellCheck={false}
           />
@@ -128,17 +136,17 @@ export default function SqlPage({ params }: { params: { connectionId: string; da
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  {result.columns.map(col => (
-                    <th key={col} className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">{col}</th>
+                  {result.columns.map((col, c) => (
+                    <th key={c} className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">{col}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {result.rows.map((row, i) => (
                   <tr key={i} className="hover:bg-slate-50">
-                    {result.columns!.map(col => (
-                      <td key={col} className="px-4 py-2 text-slate-700 whitespace-nowrap max-w-[200px] truncate">
-                        {row[col] === null ? <span className="text-slate-400 italic">NULL</span> : formatCellValue(row[col])}
+                    {row.map((value, c) => (
+                      <td key={c} className="px-4 py-2 text-slate-700 whitespace-nowrap max-w-[200px] truncate">
+                        {value === null ? <span className="text-slate-400 italic">NULL</span> : formatCellValue(value)}
                       </td>
                     ))}
                   </tr>

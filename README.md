@@ -14,7 +14,7 @@ A modern, secure, web-based MySQL/MariaDB database management system built with 
 - **Table Browsing** — Paginated data viewer (25/50/100/250 rows per page) with search, sorting, and CRUD operations
 - **Row Management** — Insert, edit, and delete rows with form-based interfaces respecting column types, nullability, defaults, and auto-increment
 - **Table Structure** — View columns (type, nullable, keys, defaults, extras) and indexes
-- **SQL Console** — Execute custom queries with syntax-aware destructive query warnings (DROP, TRUNCATE, DELETE, ALTER)
+- **SQL Console** — Execute custom queries with syntax-aware destructive query warnings (DROP, TRUNCATE, DELETE, ALTER, UPDATE and others)
 - **Password Management** — Update your account password from the settings page
 - **Responsive Design** — Works on desktop and mobile with collapsible navigation and horizontally scrollable tables
 
@@ -123,8 +123,8 @@ db-manager/
 │   │   │   └── register/page.tsx
 │   │   ├── dashboard/
 │   │   │   ├── page.tsx
-│   │   │   ├── connections/page.tsx
-│   │   │   └── settings/page.tsx      # Change password
+│   │   │   └── connections/page.tsx
+│   │   ├── settings/page.tsx          # Change password
 │   │   ├── database/
 │   │   │   └── [connectionId]/
 │   │   │       ├── page.tsx           # Database list
@@ -208,7 +208,7 @@ db-manager/
 - **Identifier sanitization** — Database/table/column names are validated before being used in SQL
 - **Safe error messages** — Stack traces and sensitive connection details are never exposed to the client
 - **Route protection** — Unauthenticated users are redirected to login via middleware
-- **Destructive query warnings** — DROP, TRUNCATE, DELETE, and ALTER queries require explicit confirmation
+- **Destructive query warnings** — DROP, TRUNCATE, DELETE, ALTER, UPDATE and similar queries require explicit confirmation
 
 ---
 

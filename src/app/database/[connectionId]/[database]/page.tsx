@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
+import { safeDecode } from "@/lib/utils";
 import { Table, ArrowRight, ArrowLeft, Rows3 } from "lucide-react";
 
 interface TableInfo {
@@ -15,8 +16,10 @@ interface TableInfo {
 
 export default function DatabasePage({ params }: { params: { connectionId: string; database: string } }) {
   const router = useRouter();
+  const database = safeDecode(params.database);
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
@@ -29,14 +32,19 @@ export default function DatabasePage({ params }: { params: { connectionId: strin
     if (res.ok) {
       const data = await res.json();
       setUser(data.user);
+    } else {
+      router.push("/login");
     }
   }
 
   async function loadTables() {
-    const res = await fetch(`/api/database/tables?connectionId=${params.connectionId}&database=${params.database}`);
+    const query = new URLSearchParams({ connectionId: params.connectionId, database });
+    const res = await fetch(`/api/database/tables?${query}`);
     if (res.ok) {
       const data = await res.json();
       setTables(data.tables);
+    } else {
+      setError((await res.json().catch(() => null))?.error || "Failed to load tables");
     }
     setLoading(false);
   }
@@ -52,9 +60,11 @@ export default function DatabasePage({ params }: { params: { connectionId: strin
             Databases
           </button>
           <ArrowLeft className="w-3 h-3 rotate-180" />
-          <span className="font-medium text-slate-900">{params.database}</span>
+          <span className="font-medium text-slate-900">{database}</span>
         </div>
         <h1 className="text-2xl font-bold text-slate-900 mb-6">Tables</h1>
+
+        {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md text-sm">{error}</div>}
 
         {loading ? (
           <div className="text-center py-12">Loading tables...</div>
@@ -87,7 +97,7 @@ export default function DatabasePage({ params }: { params: { connectionId: strin
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
-                        onClick={() => router.push(`/database/${params.connectionId}/${params.database}/${table.name}`)}
+                        onClick={() => router.push(`/database/${params.connectionId}/${params.database}/${encodeURIComponent(table.name)}`)}
                         className="p-2 text-primary-600 hover:bg-primary-50 rounded-md inline-flex items-center gap-1 text-sm font-medium"
                       >
                         <Rows3 className="w-4 h-4" /> Browse
