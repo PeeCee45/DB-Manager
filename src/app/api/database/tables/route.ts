@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { withExternalConnectionDatabase } from '@/lib/db/external';
-import { sanitizeIdentifier } from '@/lib/utils';
 import { RowDataPacket } from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -16,9 +15,8 @@ export async function GET(request: NextRequest) {
     }
 
     const connId = parseInt(connectionId);
-    const safeDb = sanitizeIdentifier(database);
 
-    const tables = await withExternalConnectionDatabase(connId, user.id, safeDb, async (conn) => {
+    const tables = await withExternalConnectionDatabase(connId, user.id, database, async (conn) => {
       const [rows] = await conn.execute<RowDataPacket[]>(
         `SELECT 
           t.TABLE_NAME as name,
@@ -28,7 +26,7 @@ export async function GET(request: NextRequest) {
         FROM information_schema.TABLES t
         WHERE t.TABLE_SCHEMA = ?
         ORDER BY t.TABLE_NAME`,
-        [safeDb]
+        [database]
       );
 
       return rows.map((row: RowDataPacket) => ({

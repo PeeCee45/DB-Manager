@@ -4,6 +4,14 @@ import { requireAuth } from '@/lib/auth/session';
 import { encrypt } from '@/lib/crypto';
 import { RowDataPacket } from 'mysql2/promise';
 
+function validateConnection(body: Record<string, unknown>): string | null {
+  const { name, host, port, username, database_name } = body;
+  if (!name || !host || !username || !database_name) return 'All fields are required';
+  const parsed = Number(port);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) return 'Invalid port';
+  return null;
+}
+
 // GET - List all connections for current user
 export async function GET() {
   try {
@@ -39,11 +47,9 @@ export async function POST(request: NextRequest) {
     const { name, host, port, username, password, database_name } = body;
 
     // Validation
-    if (!name || !host || !username || !database_name) {
-      return NextResponse.json(
-        { error: 'All fields are required' },
-        { status: 400 }
-      );
+    const invalid = validateConnection(body);
+    if (invalid) {
+      return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
     const encryptedPassword = encrypt(password || '');
@@ -83,6 +89,11 @@ export async function PUT(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json({ error: 'Connection ID required' }, { status: 400 });
+    }
+
+    const invalid = validateConnection(body);
+    if (invalid) {
+      return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
     const db = await getAppDb();

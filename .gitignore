@@ -56,6 +56,7 @@ temp/
 
 # Local database / dumps
 *.sql
+!scripts/schema.sql
 *.sqlite
 *.sqlite3
 *.db

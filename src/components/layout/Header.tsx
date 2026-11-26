@@ -61,7 +61,7 @@ export default function Header({ user }: HeaderProps) {
         <div className="md:hidden border-t border-slate-200 px-4 py-3 space-y-3">
           <p className="text-sm text-slate-600">Welcome, {user.name}</p>
           <Link
-            href="/dashboard/settings"
+            href="/settings"
             className="flex items-center gap-2 text-sm text-slate-600"
             onClick={() => setMobileMenuOpen(false)}
           >

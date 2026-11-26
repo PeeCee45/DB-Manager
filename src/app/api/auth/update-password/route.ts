@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getAppDb } from '@/lib/db/app';
-import { requireAuth } from '@/lib/auth/session';
+import { requireAuth, destroyOtherSessions } from '@/lib/auth/session';
 import { RowDataPacket } from 'mysql2/promise';
 
 export async function POST(request: NextRequest) {
@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
       'UPDATE users SET password_hash = ? WHERE id = ?',
       [newHash, user.id]
     );
+    await destroyOtherSessions(user.id);
 
     return NextResponse.json({ success: true, message: 'Password updated successfully' });
   } catch (error) {

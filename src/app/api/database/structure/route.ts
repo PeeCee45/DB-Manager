@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { withExternalConnectionDatabase } from '@/lib/db/external';
-import { sanitizeIdentifier } from '@/lib/utils';
 import { RowDataPacket } from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -17,31 +16,26 @@ export async function GET(request: NextRequest) {
     }
 
     const connId = parseInt(connectionId);
-    const safeDb = sanitizeIdentifier(database);
-    const safeTable = sanitizeIdentifier(table);
 
-    const result = await withExternalConnectionDatabase(connId, user.id, safeDb, async (conn) => {
+    const result = await withExternalConnectionDatabase(connId, user.id, database, async (conn) => {
       // Columns
       const [columnsResult] = await conn.execute<RowDataPacket[]>(
         `SELECT 
           COLUMN_NAME as name,
-          DATA_TYPE as type,
+          COLUMN_TYPE as type,
           IS_NULLABLE as nullable,
           COLUMN_KEY as key_col,
           COLUMN_DEFAULT as default_val,
-          EXTRA as extra,
-          CHARACTER_MAXIMUM_LENGTH as max_length,
-          NUMERIC_PRECISION as numeric_precision,
-          NUMERIC_SCALE as numeric_scale
+          EXTRA as extra
         FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
         ORDER BY ORDINAL_POSITION`,
-        [safeDb, safeTable]
+        [database, table]
       );
 
       const columns = columnsResult.map((c: RowDataPacket) => ({
         name: c.name,
-        type: c.type + (c.max_length ? `(${c.max_length})` : c.numeric_precision ? `(${c.numeric_precision},${c.numeric_scale || 0})` : ''),
+        type: String(c.type),
         nullable: c.nullable,
         key: c.key_col,
         default: c.default_val,
@@ -58,7 +52,7 @@ export async function GET(request: NextRequest) {
         FROM information_schema.STATISTICS
         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
         ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
-        [safeDb, safeTable]
+        [database, table]
       );
 
       const indexes = indexesResult.map((i: RowDataPacket) => ({
@@ -80,7 +74,7 @@ export async function GET(request: NextRequest) {
           UPDATE_TIME as update_time
         FROM information_schema.TABLES
         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
-        [safeDb, safeTable]
+        [database, table]
       );
 
       return {
