@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
 import FieldInput, { type Column } from "@/components/database/FieldInput";
 import { formatCellValue, safeDecode } from "@/lib/utils";
+import { isDateColumn } from "@/lib/dates";
 import { ArrowLeft, Search, ChevronLeft, ChevronRight, Pencil, Trash2, Plus, X, Check, AlertCircle } from "lucide-react";
 
 function isGenerated(column: Column) {
@@ -177,15 +178,30 @@ export default function TablePage({ params }: { params: { connectionId: string; 
     return false;
   }
 
+  function isEmptyDate(name: string, value: unknown) {
+    return value === "" && columns.some(c => c.name === name && isDateColumn(c.type));
+  }
+
+  // A half-filled picker reports an empty value, so ask the browser about it
+  function hasIncompletePicker() {
+    const pickers = document.querySelectorAll<HTMLInputElement>('input[type="date"], input[type="datetime-local"]');
+    const incomplete = Array.from(pickers).find(input => input.validity.badInput);
+    if (incomplete) setFormError(`${incomplete.getAttribute("aria-label")} is incomplete. Fill in every part of it.`);
+    return Boolean(incomplete);
+  }
+
   async function handleInsert() {
-    if (await saveRow("POST", { data: insertData }, "Insert failed")) {
+    if (hasIncompletePicker()) return;
+    // An empty date field means "use the default"
+    const data = Object.fromEntries(Object.entries(insertData).filter(([name, value]) => !isEmptyDate(name, value)));
+    if (await saveRow("POST", { data }, "Insert failed")) {
       closeInsert();
       loadData();
     }
   }
 
   async function handleUpdate() {
-    if (!editingRow || !originalRow) return;
+    if (!editingRow || !originalRow || hasIncompletePicker()) return;
 
     // Send only what changed, so untouched dates, binary and generated columns are not rewritten
     const changes = Object.fromEntries(
@@ -193,6 +209,12 @@ export default function TablePage({ params }: { params: { connectionId: string; 
     );
     if (Object.keys(changes).length === 0) {
       setEditingRow(null);
+      return;
+    }
+
+    const emptyDate = Object.keys(changes).find(name => isEmptyDate(name, changes[name]));
+    if (emptyDate) {
+      setFormError(`${emptyDate} is empty or incomplete. Enter a full value or tick NULL if the column allows it.`);
       return;
     }
 
